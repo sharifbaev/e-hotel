@@ -28,7 +28,7 @@ export const FISCAL_TEMPLATE_URL = 'templates/fiscal-receipt.docx';
 
 /**
  * Формирует Word-документ по шаблону и скачивает его.
- * Теги шаблона: {org} {hotel} {number} {date} {guests} {company} {room} {checkin} {checkout}
+ * Теги шаблона: {org} {hotel} {number} {sanaDate} {guests} {company} {room} {checkin} {checkout}
  * {amount} {amountWords} {cashier}, строки услуг — {#items}{name} {qty} {price} {sum}{/items}.
  * Чтобы поменять бланк, замените .docx, сохранив теги.
  */
@@ -48,7 +48,8 @@ export async function downloadFiscalReceipt(data: FiscalReceiptData): Promise<vo
     // Тег, которого нет в данных, остаётся пустым, а не ломает документ.
     nullGetter: () => '',
   });
-  doc.render(data);
+  // «Дата / Sana» в бланке — дата выезда (у чека при заселении её нет — дата чека).
+  doc.render({ ...data, sanaDate: data.checkout || data.date });
   const blob: Blob = doc.getZip().generate({
     type: 'blob',
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

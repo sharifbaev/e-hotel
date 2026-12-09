@@ -15,13 +15,14 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ApiError, APP_TODAY } from '../../core/api/mock-api';
+import { GuestTransferService } from '../../core/data/guest-transfer.service';
 import { RoomQrService } from '../../core/data/room-qr.service';
 import { RoomsService } from '../../core/data/rooms.service';
 import { SettingsService } from '../../core/data/settings.service';
 import { BreakpointService } from '../../core/layout/breakpoint.service';
 import { NotifyService } from '../../core/notify/notify.service';
-import { Room, RoomStatus } from '../../core/models';
-import { initials } from '../../shared/format/format';
+import { Room, RoomGuest, RoomStatus } from '../../core/models';
+import { formatSum, initials } from '../../shared/format/format';
 import { DayMonthPipe, PluralPipe, SumPipe } from '../../shared/format/format.pipes';
 import { SumInputDirective } from '../../shared/forms/sum-input.directive';
 import { DigitsInputDirective } from '../../shared/forms/digits-input.directive';
@@ -94,6 +95,11 @@ export class RoomsPage {
 
   protected readonly floors = computed(() =>
     [...new Set(this.rooms().map((r) => r.floor))].sort((a, b) => a - b),
+  );
+
+  /** Общее число гостей, проживающих в отеле сейчас. */
+  protected readonly totalGuests = computed(() =>
+    this.rooms().reduce((sum, r) => sum + r.guests.length, 0),
   );
 
   protected readonly chips = computed(() => {
@@ -282,6 +288,95 @@ export class RoomsPage {
         this.repairOpen.set(false);
         this.notify.success('rooms.toast.repairTitle', 'rooms.toast.repairText', {
           room: room.number,
+        });
+      },
+      error: (e: unknown) => this.fail(e),
+    });
+  }
+
+  // ----- Перевод гостя в другой номер (прожитая сумма сохраняется) -----
+  private readonly transfers = inject(GuestTransferService);
+  protected readonly transferOpen = signal(false);
+  protected readonly transferFrom = signal<Room | null>(null);
+  protected readonly transferGuest = signal<RoomGuest | null>(null);
+  protected readonly transferTo = signal<string | null>(null);
+  /** Стоимость за день в новом номере. */
+  protected readonly transferRate = signal<number | null>(null);
+  protected readonly transferTried = signal(false);
+
+  /** Куда можно перевести: свободные номера и занятые, где есть свободные места. */
+  protected readonly transferTargets = computed(() => {
+    const from = this.transferFrom()?.number;
+    return this.rooms().filter(
+      (r) =>
+        r.number !== from &&
+        (r.status === 'free' || (r.status === 'busy' && r.guests.length < r.beds)),
+    );
+  });
+
+  /** Прожито к моменту перевода — переносится в новый номер. */
+  protected readonly transferLived = computed(() => {
+    const g = this.transferGuest();
+    const from = this.transferFrom();
+    return g && from ? this.transfers.lived(g) : 0;
+  });
+
+  protected askTransfer(room: Room): void {
+    const g = this.shownGuest();
+    if (!g) {
+      return;
+    }
+    if (this.bp.isMobile()) {
+      this.selectedNumber.set(null);
+    }
+    this.transferFrom.set(room);
+    this.transferGuest.set(g);
+    this.transferTo.set(null);
+    this.transferRate.set(g.sum);
+    this.transferTried.set(false);
+    this.transferOpen.set(true);
+  }
+
+  /** Другая категория — стоимость за день по тарифу новой категории (можно изменить). */
+  protected setTransferTo(number: string | null): void {
+    this.transferTo.set(number);
+    const target = this.rooms().find((r) => r.number === number);
+    const from = this.transferFrom();
+    const g = this.transferGuest();
+    if (!target || !from || !g) {
+      return;
+    }
+    const price = this.categories().find((c) => c.name === target.category)?.price;
+    this.transferRate.set(target.category !== from.category && price ? price : g.sum);
+  }
+
+  protected doTransfer(): void {
+    this.transferTried.set(true);
+    const g = this.transferGuest();
+    const from = this.transferFrom();
+    const to = this.transferTo();
+    const rate = this.transferRate();
+    if (!g || !from || !to || !rate) {
+      this.notify.error('common.requiredTitle', 'rooms.transfer.required');
+      return;
+    }
+    const lived = this.transferLived();
+    this.actionBusy.set(true);
+    this.transfers.transfer(g, from.number, to, rate).subscribe({
+      next: () => {
+        this.actionBusy.set(false);
+        this.transferOpen.set(false);
+        this.notify.success('rooms.transfer.doneTitle', 'rooms.transfer.doneText', {
+          name: g.name,
+          from: from.number,
+          to,
+          sum: formatSum(lived),
+        });
+        // Оба номера изменились на сервере — список целиком, затем показать новый номер.
+        this.roomsApi.list().subscribe((list) => {
+          this.rooms.set(list);
+          this.selectedNumber.set(to);
+          this.pickedGuest.set(g.doc);
         });
       },
       error: (e: unknown) => this.fail(e),

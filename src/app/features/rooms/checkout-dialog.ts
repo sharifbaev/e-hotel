@@ -9,6 +9,8 @@ import { Textarea } from 'primeng/textarea';
 import { ApiError, APP_TODAY } from '../../core/api/mock-api';
 import { BookService } from '../../core/data/book.service';
 import { DebtsService } from '../../core/data/debts.service';
+import { GuestTransferService } from '../../core/data/guest-transfer.service';
+import { PaymentModeService } from '../../core/data/payment-mode.service';
 import { StaffService } from '../../core/data/staff.service';
 import { FiscalReceiptData } from '../../core/docs/fiscal-receipt-doc';
 import { MIXED_PAYMENT, Room } from '../../core/models';
@@ -55,6 +57,13 @@ export class CheckoutDialog {
   private readonly payTypes = inject(PaymentTypesService);
   private readonly debts = inject(DebtsService);
   private readonly transloco = inject(TranslocoService);
+  private readonly payMode = inject(PaymentModeService);
+  private readonly transfers = inject(GuestTransferService);
+
+  /** «Договорная» (Настройки → Тип оплаты): долг вводится вручную, недоплата долгом не считается. */
+  protected readonly contract = computed(() => this.payMode.mode() === 'contract');
+  /** «Долг» — только в договорном режиме, вводится вручную. */
+  protected readonly manualDebt = signal<number | null>(null);
 
   /** Способ оплаты при выселении (справочник «Способ оплаты»). */
   protected readonly payments = computed(() => this.payTypes.items().map((t) => t.code));
@@ -85,7 +94,7 @@ export class CheckoutDialog {
   /** Расчёт «стоимость за день × дни» для подсказки: «300 000 × 3 + 250 000 × 2». */
   protected readonly calc = computed(() =>
     this.leaving()
-      .map((g) => `${formatSum(g.sum)} × ${nightsBetween(g.checkin, this.today)}`)
+      .map((g) => this.transfers.calc(g))
       .join(' + '),
   );
   /** Предоплата отмеченных гостей. */
@@ -96,9 +105,17 @@ export class CheckoutDialog {
   private readonly remaining = computed(() =>
     Math.max(0, (this.checkoutAmount() ?? 0) - this.prepayment()),
   );
-  /** Долг: Предоплата + Сумма меньше, чем К оплате. */
+  /** Долг: Предоплата + Сумма меньше, чем К оплате; в договорном режиме — поле «Долг». */
   protected readonly debt = computed(() =>
-    Math.max(0, (this.checkoutAmount() ?? 0) - this.prepayment() - (this.paid() ?? 0)),
+    this.contract()
+      ? Math.max(0, this.manualDebt() ?? 0)
+      : Math.max(0, (this.checkoutAmount() ?? 0) - this.prepayment() - (this.paid() ?? 0)),
+  );
+  /** Итог проживания: по тарифу — «К оплате»; договорная — Предоплата + Сумма + Долг. */
+  private readonly stayTotal = computed(() =>
+    this.contract()
+      ? this.prepayment() + (this.paid() ?? 0) + this.debt()
+      : (this.checkoutAmount() ?? 0),
   );
   /** Подтверждение «выселить с долгом»: причина обязательна (как в «Долгах»). */
   protected readonly debtOpen = signal(false);
@@ -139,6 +156,8 @@ export class CheckoutDialog {
     this.checkoutDocs.set(marked);
     this.recalc();
     this.payTypes.ensureLoaded();
+    this.payMode.ensureLoaded();
+    this.manualDebt.set(null);
     this.payment.set('cash');
     this.paidCard.set(null);
     this.paidCash.set(null);
@@ -168,12 +187,9 @@ export class CheckoutDialog {
     this.recalc();
   }
 
-  /** Сумма по отмеченным гостям: стоимость за день × количество дней. */
+  /** Сумма по отмеченным гостям: стоимость за день × количество дней (с учётом переводов). */
   private recalc(): void {
-    const sum = this.leaving().reduce(
-      (s, g) => s + g.sum * nightsBetween(g.checkin, this.today),
-      0,
-    );
+    const sum = this.leaving().reduce((s, g) => s + this.transfers.accrued(g), 0);
     this.setAmount(sum || null);
   }
 
@@ -213,6 +229,13 @@ export class CheckoutDialog {
     }
   }
 
+  /** «Долг» (договорная) изменился — чек с прежним долгом уже не соответствует. */
+  protected setManualDebt(v: number | null): void {
+    this.manualDebt.set(v);
+    this.receipt.set(null);
+    this.receiptData = null;
+  }
+
   private splitToCard(): void {
     this.paidCard.set(this.paid() || null);
     this.paidCash.set(null);
@@ -221,7 +244,7 @@ export class CheckoutDialog {
   protected generateReceipt(): void {
     const room = this.checkoutRoom();
     // Чек — на «Сумму», которую гость платит при выселении.
-    const amount = this.checkoutAmount() ?? 0;
+    const amount = this.stayTotal();
     const prepayment = this.prepayment();
     const toPay = this.paid() ?? 0;
     const debt = this.debt();
@@ -314,7 +337,10 @@ export class CheckoutDialog {
     // Предоплата + Сумма меньше, чем К оплате — сначала подтверждение с причиной долга.
     if (this.debt() > 0) {
       this.debtReason.set(
-        this.transloco.translate('rooms.debt.reasonDefault', { room: room.number }),
+        this.transloco.translate(
+          this.contract() ? 'rooms.contract.reasonDefault' : 'rooms.debt.reasonDefault',
+          { room: room.number },
+        ),
       );
       this.debtTried.set(false);
       this.debtOpen.set(true);
@@ -347,7 +373,7 @@ export class CheckoutDialog {
     this.busy.set(true);
     this.book
       .checkout(room.number, docs, {
-        amount: this.checkoutAmount() ?? 0,
+        amount: this.stayTotal(),
         prepayment: this.prepayment(),
         paid: this.paid() ?? 0,
         debt,

@@ -150,6 +150,12 @@ export interface RoomGuest {
   /** Внесённая предоплата (сумма всех предоплат); нет — 0. */
   prepayment?: number;
   pay: PaymentStatus;
+  /**
+   * Перевод в другой номер (ждём от сервера): сумма, прожитая в прежних номерах,
+   * и дата перевода — с неё считается стоимость в текущем номере. Нет — переводов не было.
+   */
+  carried?: number | null;
+  transferredAt?: IsoDateTime | null;
 }
 
 export interface Room {
@@ -384,7 +390,12 @@ export interface HotelSettings {
   checkoutTime: string;
   defaultLang: Lang;
   currency: string;
+  /** Режим оплаты при выселении (ждём от сервера); нет — «По тарифу». */
+  paymentMode?: PaymentMode;
 }
+
+/** Режим оплаты при выселении: «По тарифу» (стоимость за день × дни) или «Договорная». */
+export type PaymentMode = 'standard' | 'contract';
 
 /**
  * Код действия журнала (v1.3): `<раздел>.<операция>` — guest.checkin, room.create, expense.delete, auth.login…
@@ -436,6 +447,8 @@ export interface DashboardSummary {
   totalRooms: number;
   categories: { name: string; rooms: number; occupancy: number }[];
   arrivals: Arrival[];
+  /** Общее число гостей в отеле на текущий момент. */
+  totalGuests?: number;
   /**
    * Откуда доход за период (v1.5): проживание гостей (предоплаты + оплата при выселении),
    * оплата долгов, дополнительные сервисы. Нет — старый сервер, доход = Σ daily.revenue.

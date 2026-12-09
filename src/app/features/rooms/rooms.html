@@ -49,6 +49,11 @@
           </button>
         }
       </div>
+      <span class="flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-ink-2">
+        <app-icon name="users" [size]="16" />
+        {{ 'rooms.totalGuests' | transloco }}
+        <span class="font-semibold text-ink">{{ totalGuests() }}</span>
+      </span>
       <label for="r-floor" class="ml-auto text-[13px] text-ink-2">{{
         'rooms.floor' | transloco
       }}</label>
@@ -194,6 +199,9 @@
       <div>
         <h1 class="m-0 text-xl font-bold">{{ 'rooms.title' | transloco }}</h1>
         <p class="mt-0.5 mb-0 text-xs text-muted">{{ 'rooms.subtitleMobile' | transloco }}</p>
+        <p class="mt-1 mb-0 text-[13px] text-ink-2">
+          {{ 'rooms.totalGuests' | transloco }}: <span class="font-semibold text-ink">{{ totalGuests() }}</span>
+        </p>
       </div>
       <button
         type="button"
@@ -440,7 +448,7 @@
             </dd>
           }
         </dl>
-        <!-- Выселить и (если есть места) Добавить гостя — в один ряд -->
+        <!-- Выселить, Перевести и (если есть места) Добавить гостя — в один ряд -->
         <div class="flex gap-2 pt-1">
           <button
             pButton
@@ -453,6 +461,19 @@
           >
             <app-icon name="checkout" />
             <span pButtonLabel>{{ 'rooms.checkout' | transloco }}</span>
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            class="min-w-0 flex-1 !px-2"
+            [title]="'rooms.transfer.action' | transloco"
+            [disabled]="actionBusy()"
+            (click)="askTransfer(room)"
+          >
+            <app-icon name="transfer" />
+            <span pButtonLabel>{{ 'rooms.transfer.short' | transloco }}</span>
           </button>
           @if (freeBeds(room) > 0) {
             <button
@@ -749,6 +770,96 @@
         <app-icon name="wrench" />
       }
       <span pButtonLabel>{{ 'rooms.toRepair' | transloco }}</span>
+    </button>
+  </ng-template>
+</p-dialog>
+
+<!-- Перевод гостя в другой номер: прожитая сумма сохраняется -->
+<p-dialog
+  [(visible)]="transferOpen"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [header]="'rooms.transfer.title' | transloco: { name: transferGuest()?.name ?? '' }"
+  [style]="{ width: '480px', maxWidth: 'calc(100vw - 32px)' }"
+  styleClass="hs-dialog"
+  [closeAriaLabel]="'common.close' | transloco"
+>
+  <div class="flex flex-col gap-4">
+    <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dt class="text-muted">{{ 'rooms.transfer.from' | transloco }}</dt>
+      <dd class="m-0 font-medium">
+        № {{ transferFrom()?.number }} · {{ transferFrom()?.category }}
+      </dd>
+      <dt class="text-muted">{{ 'rooms.transfer.lived' | transloco }}</dt>
+      <dd class="m-0 font-semibold">
+        {{ transferLived() | sum }} {{ 'common.currency' | transloco }}
+      </dd>
+    </dl>
+    <div class="field">
+      <label for="tr-room" class="field-label"
+        >{{ 'rooms.transfer.to' | transloco }} <span class="req">*</span></label
+      >
+      <p-select
+        inputId="tr-room"
+        [options]="transferTargets()"
+        optionLabel="number"
+        optionValue="number"
+        [ngModel]="transferTo()"
+        (ngModelChange)="setTransferTo($event)"
+        [placeholder]="'rooms.transfer.toPlaceholder' | transloco"
+        [emptyMessage]="'rooms.transfer.noRooms' | transloco"
+        [invalid]="transferTried() && !transferTo()"
+        appendTo="body"
+        [fluid]="true"
+      >
+        <ng-template #selectedItem let-r>№ {{ r.number }} · {{ r.category }}</ng-template>
+        <ng-template #item let-r>
+          <span class="flex flex-col">
+            <span class="font-medium">№ {{ r.number }} · {{ r.category }}</span>
+            <span class="text-xs text-muted">
+              {{ 'rooms.status.' + r.status | transloco }}
+              @if (freeBeds(r) > 0) {
+                · {{ 'rooms.freeBeds' | transloco: { count: freeBeds(r) } }}
+              }
+            </span>
+          </span>
+        </ng-template>
+      </p-select>
+    </div>
+    <div class="field">
+      <label for="tr-rate" class="field-label"
+        >{{ 'rooms.guest.sum' | transloco }} <span class="req">*</span></label
+      >
+      <input
+        id="tr-rate"
+        pInputText
+        appSum
+        placeholder="0"
+        [ngModel]="transferRate()"
+        (ngModelChange)="transferRate.set($event)"
+        [invalid]="transferTried() && !transferRate()"
+        [attr.aria-invalid]="transferTried() && !transferRate()"
+        aria-describedby="tr-rate-hint"
+      />
+      <span id="tr-rate-hint" class="hint">{{ 'rooms.transfer.rateHint' | transloco }}</span>
+    </div>
+  </div>
+  <ng-template #footer>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [outlined]="true"
+      (click)="transferOpen.set(false)"
+    >
+      <span pButtonLabel>{{ 'common.cancel' | transloco }}</span>
+    </button>
+    <button pButton type="button" [loading]="actionBusy()" (click)="doTransfer()">
+      @if (!actionBusy()) {
+        <app-icon name="transfer" />
+      }
+      <span pButtonLabel>{{ 'rooms.transfer.submit' | transloco }}</span>
     </button>
   </ng-template>
 </p-dialog>

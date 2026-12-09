@@ -91,9 +91,11 @@
             >
               {{ k.mln ? ('dashboard.mln' | transloco: { value: k.value }) : k.value }}
             </span>
-            <span class="rise text-xs" [class]="k.noteClass">{{
-              k.note | transloco: k.noteParams
-            }}</span>
+            @if (k.note) {
+              <span class="rise text-xs" [class]="k.noteClass">{{
+                k.note | transloco: k.noteParams
+              }}</span>
+            }
           }
         </a>
       }
@@ -428,9 +430,11 @@
             >
               {{ k.mln ? ('dashboard.mln' | transloco: { value: k.value }) : k.value }}
             </span>
-            <span class="rise text-xs" [class]="k.noteClass">{{
-              k.note | transloco: k.noteParams
-            }}</span>
+            @if (k.note) {
+              <span class="rise text-xs" [class]="k.noteClass">{{
+                k.note | transloco: k.noteParams
+              }}</span>
+            }
           }
         </a>
       }

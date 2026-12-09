@@ -93,7 +93,7 @@ const RECEIPT_CSS = `
                 }
               </div>
               <div class="fr-title">СЧЁТ / HISOB № ____________________</div>
-              <div class="fr-date">Дата / Sana: {{ r.date }}</div>
+              <div class="fr-date">Дата / Sana: <strong>{{ r.checkout || r.date }}</strong></div>
               <table class="fr-meta">
                 <tbody>
                   <tr><td>Имя гостя / Mehmon ismi</td><td>{{ r.guests }}</td></tr>

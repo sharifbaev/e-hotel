@@ -7,8 +7,9 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { RadioButton } from 'primeng/radiobutton';
 import { ApiError } from '../../core/api/mock-api';
+import { PaymentModeService } from '../../core/data/payment-mode.service';
 import { PaymentTypesService } from '../../core/data/payment-types.service';
-import { PaymentTypeItem } from '../../core/models';
+import { PaymentMode, PaymentTypeItem } from '../../core/models';
 import { NotifyService } from '../../core/notify/notify.service';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { Icon } from '../../shared/ui/icon/icon';
@@ -60,6 +61,35 @@ import { PayLabelPipe } from '../../shared/format/pay-label.pipe';
           </button>
         </div>
       </div>
+
+      <!-- Режим оплаты при выселении: «По тарифу» (по умолчанию) / «Договорная» -->
+      <fieldset class="m-0 flex flex-col gap-2 rounded-xl border border-line-2 p-4">
+        <legend class="px-1 text-sm font-semibold">
+          {{ 'settings.paymentMode.title' | transloco }}
+        </legend>
+        @for (m of payModes; track m) {
+          <label
+            [for]="'pay-mode-' + m"
+            class="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-subtle"
+            [class.bg-accent-tint]="payMode.mode() === m"
+          >
+            <p-radiobutton
+              name="pay-mode"
+              [value]="m"
+              [inputId]="'pay-mode-' + m"
+              [ngModel]="payMode.mode()"
+              (ngModelChange)="setPayMode($event)"
+              [disabled]="modeSaving()"
+            />
+            <span class="flex flex-col gap-0.5">
+              <span class="text-sm font-medium">{{ 'settings.paymentMode.' + m | transloco }}</span>
+              <span class="text-[13px] text-muted">{{
+                'settings.paymentMode.' + m + 'Hint' | transloco
+              }}</span>
+            </span>
+          </label>
+        }
+      </fieldset>
 
       <div
         class="overflow-x-auto rounded-xl border border-line-2"
@@ -191,6 +221,38 @@ import { PayLabelPipe } from '../../shared/format/pay-label.pipe';
 export class PaymentTypesSection {
   private readonly api = inject(PaymentTypesService);
   private readonly notify = inject(NotifyService);
+  protected readonly payMode = inject(PaymentModeService);
+  protected readonly payModes: PaymentMode[] = ['standard', 'contract'];
+  protected readonly modeSaving = signal(false);
+
+  constructor() {
+    this.payMode.ensureLoaded();
+  }
+
+  protected setPayMode(mode: PaymentMode): void {
+    if (mode === this.payMode.mode()) {
+      return;
+    }
+    this.modeSaving.set(true);
+    this.payMode.save(mode).subscribe({
+      next: () => {
+        this.modeSaving.set(false);
+        this.notify.success(
+          'common.savedTitle',
+          mode === 'contract'
+            ? 'settings.paymentMode.savedContract'
+            : 'settings.paymentMode.savedStandard',
+        );
+      },
+      error: (e: unknown) => {
+        this.modeSaving.set(false);
+        this.notify.error(
+          'common.saveError',
+          e instanceof ApiError ? `errors.${e.code}` : 'errors.common.unknown',
+        );
+      },
+    });
+  }
 
   private readonly res = rxResource({ stream: () => this.api.list() });
   /** Системные типы (наличные, карты, перечисление, не оплачено) не меняются и не удаляются. */

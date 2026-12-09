@@ -112,7 +112,8 @@
       "notFound": "Mehmonxona topilmadi"
     },
     "book": {
-      "notFound": "Kitobdagi yozuv topilmadi."
+      "notFound": "Kitobdagi yozuv topilmadi.",
+      "sameRoom": "Mehmonni o‘sha xonaning o‘ziga ko‘chirib bo‘lmaydi."
     },
     "debts": {
       "notFound": "Qarz topilmadi — ehtimol, u allaqachon to‘langan."
@@ -209,7 +210,8 @@
       "profit": "Foyda",
       "profitNote": "marja {{pct}}%",
       "debts": "Qarzlar",
-      "debtsNote": "qarzdorlar: {{count}}"
+      "debtsNote": "qarzdorlar: {{count}}",
+      "totalGuests": "Mehmonlar soni"
     },
     "mln": "{{value}} mln",
     "mlnSum": "mln so‘m",
@@ -260,6 +262,7 @@
     "title": "Xonalar",
     "subtitle": "Mehmon va amallarni ko‘rish uchun xonani bosing",
     "subtitleMobile": "Kartochkani ochish uchun xonani bosing",
+    "totalGuests": "Mehmonlar soni",
     "add": "Xona qo‘shish",
     "addTitle": "Yangi xona",
     "filterByStatus": "Holat bo‘yicha filtr",
@@ -411,7 +414,29 @@
     "repairTitle": "Ta’mirga yuborish · № {{room}}",
     "repairNote": "Nima ta’mirlanadi",
     "repairNotePlaceholder": "Masalan: smesitelni almashtirish",
-    "repairNoteHint": "Ixtiyoriy. Izoh xona kartochkasida ko‘rinadi"
+    "repairNoteHint": "Ixtiyoriy. Izoh xona kartochkasida ko‘rinadi",
+    "transfer": {
+      "short": "Ko‘chirish",
+      "action": "Boshqa xonaga ko‘chirish",
+      "title": "Mehmonni ko‘chirish: {{name}}",
+      "from": "Xonadan",
+      "lived": "Yashalgan (saqlanadi)",
+      "to": "Xonaga",
+      "toPlaceholder": "Xonani tanlang",
+      "noRooms": "Bo‘sh xona va joy yo‘q",
+      "rateHint": "Yangi xonada kunlik narx. Yashalgan summa qayta hisoblanmaydi.",
+      "submit": "Ko‘chirish",
+      "required": "Xonani tanlang va kunlik narxni kiriting.",
+      "doneTitle": "Mehmon ko‘chirildi",
+      "doneText": "{{name}}: № {{from}} → № {{to}}. Yashalgan {{sum}} so‘m saqlandi."
+    },
+    "contract": {
+      "sumHint": "Kelishilgan to‘lov: mehmon to‘laydigan summa. Chekda ham shu summa.",
+      "debtHint": "Kiritilsa — «Qarzlar»ga yoziladi. Bo‘sh — qarz yo‘q.",
+      "debtTitle": "Qarz yozilsinmi?",
+      "debtText": "{{sum}} so‘m qarz {{name}} nomiga «Qarzlar»ga yoziladi.",
+      "reasonDefault": "Chiqishda qarz (kelishilgan), xona {{room}}"
+    }
   },
   "pay": {
     "paid": "To‘langan",
@@ -1208,6 +1233,15 @@
         "deletedText": "«{{name}}» ro‘yxatdan o‘chirildi.",
         "exists": "«{{name}}» ro‘yxatda allaqachon bor."
       }
+    },
+    "paymentMode": {
+      "title": "Chiqishda to‘lov",
+      "standard": "Tarif bo‘yicha",
+      "standardHint": "To‘lovga = kunlik narx × kunlar; kam to‘lov qarzga yoziladi.",
+      "contract": "Kelishilgan",
+      "contractHint": "Summa qo‘lda kiritiladi; qarz — alohida maydonda, faqat kiritilsa.",
+      "savedStandard": "Chiqishda to‘lov — «Tarif bo‘yicha».",
+      "savedContract": "Chiqishda to‘lov — «Kelishilgan»."
     }
   },
   "more": {

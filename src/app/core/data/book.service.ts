@@ -96,6 +96,16 @@ export class BookService {
     );
   }
 
+  /**
+   * Перевод гостя в другой номер (API v1.8): сервер переносит прожитое в `carried`,
+   * ставит `transferredAt`, меняет номер и стоимость за день, обновляет статусы номеров.
+   */
+  transfer(id: number, room: string, amount: number): Observable<BookEntry> {
+    return this.http
+      .post<BookEntry>(`${this.api}/book/${id}/transfer`, { room, amount })
+      .pipe(map(normEntry));
+  }
+
   /** «Внести предоплату»: сервер прибавляет сумму к предоплате гостя и пишет в журнал. */
   addPrepayment(id: number, draft: PrepaymentDraft): Observable<BookEntry> {
     return this.http

@@ -5,8 +5,10 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
-import { catchError, map, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
+import { BookService } from '../../core/data/book.service';
 import { DebtsService } from '../../core/data/debts.service';
+import { GuestsService } from '../../core/data/guests.service';
 import { APP_TODAY } from '../../core/api/mock-api';
 import { DashboardService } from '../../core/data/dashboard.service';
 import { ExpensesService } from '../../core/data/expenses.service';
@@ -71,6 +73,8 @@ export class DashboardPage {
   private readonly dashboard = inject(DashboardService);
   private readonly expensesApi = inject(ExpensesService);
   private readonly debtsApi = inject(DebtsService);
+  private readonly bookApi = inject(BookService);
+  private readonly guestsApi = inject(GuestsService);
   protected readonly bp = inject(BreakpointService);
   protected readonly today = inject(APP_TODAY);
 
@@ -131,6 +135,42 @@ export class DashboardPage {
   });
   protected readonly debts = computed(() => (this.debtsRes.hasValue() ? this.debtsRes.value() : null));
 
+  /** Проживания гостей (даты заезда/выезда): текущие (GET /book) + выехавшие (GET /guests/archive). */
+  private readonly staysRes = rxResource({
+    stream: () =>
+      forkJoin([
+        this.bookApi.list().pipe(
+          map((list) => list.map((e) => ({ checkin: e.reg.checkin, checkout: e.reg.checkout }))),
+          catchError(() => of([])),
+        ),
+        this.guestsApi.archive().pipe(
+          map((list) => list.map((g) => ({ checkin: g.checkin, checkout: g.checkout }))),
+          catchError(() => of([])),
+        ),
+      ]).pipe(map(([current, archived]) => [...current, ...archived])),
+  });
+
+  /** Общее число гостей за выбранный период: проживание пересекается с периодом. */
+  protected readonly guestsInPeriod = computed(() => {
+    const fromServer = this.summary()?.totalGuests;
+    if (typeof fromServer === 'number') {
+      return fromServer;
+    }
+    if (!this.staysRes.hasValue()) {
+      return null;
+    }
+    const { from, to } = this.range();
+    return this.staysRes
+      .value()
+      // Проживающий ещё не выехал (checkout = null) — считаем, что он в отеле до сегодня.
+      .filter(
+        (g) =>
+          (g.checkin ?? '').slice(0, 10) <= to &&
+          (g.checkout ?? this.today).slice(0, 10) >= from,
+      )
+      .length;
+  });
+
   protected readonly totals = computed(() => {
     const s = this.summary();
     const daily = s?.daily ?? [];
@@ -173,34 +213,31 @@ export class DashboardPage {
       {
         label: 'dashboard.kpi.occupancy',
         value: s ? `${s.occupancy}%` : '',
-        note: 'dashboard.kpi.occupancyNote',
-        noteParams: { delta: signed(s?.occupancyDelta ?? 0) },
-        noteClass: (s?.occupancyDelta ?? 0) < 0 ? 'text-danger' : 'text-success',
+        note: '',
+        noteClass: '',
         glyph: '%',
         iconBg: '#E6F4F2',
         iconFg: '#0B5A54',
         link: '/rooms',
       },
       {
-        label: 'dashboard.kpi.arrivals',
-        value: s ? String(s.arrivalsToday) : '',
-        note: 'dashboard.kpi.arrivalsNote',
-        noteParams: { count: s?.arrivalsWaitingPayment ?? 0 },
-        noteClass: 'text-muted',
-        glyph: '↘',
+        label: 'dashboard.kpi.arrivalsDepartures',
+        value: s ? `${s.arrivalsToday} / ${s.departuresToday}` : '',
+        note: '',
+        noteClass: '',
+        glyph: '↘↗',
         iconBg: '#DCE7FD',
         iconFg: '#1E3A8A',
         link: '/rooms',
       },
       {
-        label: 'dashboard.kpi.departures',
-        value: s ? String(s.departuresToday) : '',
-        note: 'dashboard.kpi.departuresNote',
-        noteParams: { count: s?.lateCheckouts ?? 0 },
-        noteClass: 'text-muted',
-        glyph: '↗',
-        iconBg: '#EEF0F3',
-        iconFg: '#344054',
+        label: 'dashboard.kpi.totalGuests',
+        value: s && this.guestsInPeriod() !== null ? String(this.guestsInPeriod()) : '',
+        note: '',
+        noteClass: '',
+        glyph: '∑',
+        iconBg: '#F3E8FF',
+        iconFg: '#6B21A8',
         link: '/rooms',
       },
       {
@@ -219,9 +256,8 @@ export class DashboardPage {
         label: 'dashboard.kpi.expenses',
         ...money(expenses),
         money: true,
-        note: 'dashboard.kpi.expensesNote',
-        noteParams: { pct: revenue ? Math.round((expenses / revenue) * 100) : 0 },
-        noteClass: 'text-danger',
+        note: '',
+        noteClass: '',
         glyph: '−',
         iconBg: '#FEECEB',
         iconFg: '#B42318',
@@ -231,9 +267,8 @@ export class DashboardPage {
         label: 'dashboard.kpi.debts',
         ...money(this.debts()?.total ?? 0),
         money: true,
-        note: 'dashboard.kpi.debtsNote',
-        noteParams: { count: this.debts()?.count ?? 0 },
-        noteClass: 'text-[#B54708]',
+        note: '',
+        noteClass: '',
         glyph: '!',
         iconBg: '#FEF0C7',
         iconFg: '#B54708',
@@ -244,9 +279,8 @@ export class DashboardPage {
         label: 'dashboard.kpi.profit',
         ...money(revenue - expenses),
         money: true,
-        note: 'dashboard.kpi.profitNote',
-        noteParams: { pct: revenue ? Math.round(((revenue - expenses) / revenue) * 100) : 0 },
-        noteClass: revenue - expenses < 0 ? 'text-danger' : 'text-success',
+        note: '',
+        noteClass: '',
         glyph: '=',
         iconBg: revenue - expenses < 0 ? '#FEECEB' : '#E6F4F2',
         iconFg: revenue - expenses < 0 ? '#B42318' : '#0B5A54',
@@ -256,24 +290,18 @@ export class DashboardPage {
     ];
   });
 
-  /** Мобильная версия показывает 4 карточки: заезды и выезды объединены. */
+  /** Мобильная версия показывает компактный набор карточек. */
   protected readonly mobileKpis = computed(() => {
     const k = this.kpis();
-    const s = this.summary();
     return [
-      k[0],
-      {
-        ...k[1],
-        label: 'dashboard.kpi.arrivalsDepartures',
-        value: s ? `${s.arrivalsToday} / ${s.departuresToday}` : '',
-        note: 'dashboard.kpi.today',
-        noteParams: {},
-      },
-      { ...k[3], note: 'dashboard.kpi.sum', noteParams: {} },
-      k[4],
+      k[0], // occupancy
+      k[1], // arrivals/departures (уже объединены)
+      { ...k[2], wide: true }, // totalGuests — во всю ширину, чтобы сетка 2×N была ровной
+      { ...k[3], note: 'dashboard.kpi.sum', noteParams: {} }, // revenue
+      k[4], // expenses
       // Долги и прибыль — последней парой.
-      k[5],
-      k[6],
+      k[5], // debts
+      k[6], // profit
     ];
   });
 
@@ -319,9 +347,4 @@ function money(value: number): { value: string; mln: boolean } {
   const whole = formatSum(Math.floor(tenths / 10));
   const frac = tenths % 10;
   return { value: sign + whole + (frac ? `,${frac}` : ''), mln: true };
-}
-
-/** Изменение со знаком: «+6», «−3», «0». */
-function signed(n: number): string {
-  return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0';
 }

@@ -13,13 +13,9 @@ export interface ReceiptHeader {
   hotel: string;
 }
 
-/** Строка юр. лица в чеке, как в старом бланке: «Orbita Invest» → «ЧП «Orbita Invest»». Уже с кавычками — как есть. */
+/** Строка юр. лица в чеке — точное Юридическое название из Настроек. */
 export function orgLine(legalName: string): string {
-  const n = legalName.trim();
-  if (!n) {
-    return '';
-  }
-  return /[«"“]/.test(n) ? n : `ЧП «${n}»`;
+  return legalName.trim();
 }
 
 /** Строка названия в чеке, как в старом бланке: «Niyat» → «Hotel “Niyat”». Уже с кавычками — как есть. */

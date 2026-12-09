@@ -14,6 +14,8 @@ export function normRoom(r: Room): Room {
       prepayment: g.prepayment ?? 0,
       checkin: localDateTime(g.checkin),
       checkout: localDateTime(g.checkout),
+      carried: g.carried ?? null,
+      transferredAt: localDateTime(g.transferredAt ?? null),
     })),
   };
 }

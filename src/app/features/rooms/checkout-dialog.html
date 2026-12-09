@@ -132,7 +132,9 @@
             >{{ 'common.currency' | transloco }}</span
           >
         </div>
-        @if (debt() > 0) {
+        @if (contract()) {
+          <span id="co-sum-hint" class="hint">{{ 'rooms.contract.sumHint' | transloco }}</span>
+        } @else if (debt() > 0) {
           <span id="co-sum-hint" class="hint font-semibold !text-[#B54708]" role="status">{{
             'rooms.debt.note' | transloco: { sum: (debt() | sum) }
           }}</span>
@@ -140,6 +142,30 @@
           <span id="co-sum-hint" class="hint">{{ 'rooms.checkoutPaidHint' | transloco }}</span>
         }
       </div>
+
+      <!-- Договорная оплата: долг вводится вручную; пусто — в «Долги» ничего не пишется -->
+      @if (contract()) {
+        <div class="field">
+          <label for="co-debt" class="field-label">{{ 'rooms.debt.sum' | transloco }}</label>
+          <div class="relative">
+            <input
+              id="co-debt"
+              pInputText
+              appSum
+              placeholder="0"
+              class="w-full pr-12"
+              [ngModel]="manualDebt()"
+              (ngModelChange)="setManualDebt($event)"
+              aria-describedby="co-debt-hint"
+            />
+            <span
+              class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted"
+              >{{ 'common.currency' | transloco }}</span
+            >
+          </div>
+          <span id="co-debt-hint" class="hint">{{ 'rooms.contract.debtHint' | transloco }}</span>
+        </div>
+      }
 
       <!-- Способ оплаты (для «Смешанный» — «К оплате» делится на картой + наличными) -->
       <div class="field">
@@ -325,9 +351,12 @@
       <div class="flex size-14 items-center justify-center rounded-full bg-[#FEF0C7] text-[#B54708]">
         <app-icon name="receipt" [size]="26" />
       </div>
-      <h2 class="m-0 text-lg font-semibold">{{ 'rooms.debt.title' | transloco }}</h2>
+      <h2 class="m-0 text-lg font-semibold">{{ (contract() ? 'rooms.contract.debtTitle' : 'rooms.debt.title') | transloco }}</h2>
       <p class="m-0 text-sm leading-normal text-muted">
-        {{ 'rooms.debt.text' | transloco: { name: debtor(), sum: (debt() | sum) } }}
+        {{
+          (contract() ? 'rooms.contract.debtText' : 'rooms.debt.text')
+            | transloco: { name: debtor(), sum: (debt() | sum) }
+        }}
       </p>
     </div>
     <dl class="m-0 flex flex-col overflow-hidden rounded-xl border border-line text-sm">
