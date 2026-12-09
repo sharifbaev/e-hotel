@@ -101,7 +101,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
 - Use the `inject()` function instead of constructor injection
 
-## API v1.8 (08.12.2026, ТЗ для бэкенда — `docs/backend-v1.8.md`)
+## API v1.8 (подключено 09.12.2026, ТЗ — `docs/backend-v1.8.md`)
 - Оплата при выселении «По тарифу» / «Договорная» — `PaymentModeService`, поле `paymentMode` в GET/PUT `/settings/hotel`; переключатель — «Справочники → Тип оплаты». Договорная: в окне выселения поле «Долг» (вручную), недоплата долгом не считается, чек = «Сумма».
 - Перевод гостя в другой номер — `GuestTransferService` → `POST /book/{id}/transfer` `{room, amount}`; у гостя в `/rooms` — `carried` (прожито до перевода) и `transferredAt`. К оплате = carried + цена × дни с даты перевода.
-- Дашборд: карточка «Гостей в отеле» — `totalGuests` из `/dashboard`, пока нет — считается по `/book` + `/guests/archive` за период.
+- Дашборд: карточка «Гостей в отеле» — `totalGuests` из `/dashboard` (за выбранный период).

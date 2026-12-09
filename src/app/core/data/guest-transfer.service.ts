@@ -61,9 +61,11 @@ export class GuestTransferService {
     }
     const carried = g.carried ?? 0;
     const n = days(g.transferredAt, this.today);
-    return carried > 0
-      ? `${formatSum(carried)} + ${formatSum(g.sum)} × ${n}`
-      : `${formatSum(g.sum)} × ${Math.max(1, n)}`;
+    if (carried > 0) {
+      // В день перевода в новом номере ещё 0 суток — только прожитое.
+      return n > 0 ? `${formatSum(carried)} + ${formatSum(g.sum)} × ${n}` : formatSum(carried);
+    }
+    return `${formatSum(g.sum)} × ${Math.max(1, n)}`;
   }
 
   /** Перевести гостя: новый номер и стоимость за день; прожитое считает и хранит сервер. */

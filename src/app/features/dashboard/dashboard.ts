@@ -5,10 +5,8 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
-import { catchError, forkJoin, map, of } from 'rxjs';
-import { BookService } from '../../core/data/book.service';
+import { catchError, map, of } from 'rxjs';
 import { DebtsService } from '../../core/data/debts.service';
-import { GuestsService } from '../../core/data/guests.service';
 import { APP_TODAY } from '../../core/api/mock-api';
 import { DashboardService } from '../../core/data/dashboard.service';
 import { ExpensesService } from '../../core/data/expenses.service';
@@ -73,8 +71,6 @@ export class DashboardPage {
   private readonly dashboard = inject(DashboardService);
   private readonly expensesApi = inject(ExpensesService);
   private readonly debtsApi = inject(DebtsService);
-  private readonly bookApi = inject(BookService);
-  private readonly guestsApi = inject(GuestsService);
   protected readonly bp = inject(BreakpointService);
   protected readonly today = inject(APP_TODAY);
 
@@ -134,42 +130,6 @@ export class DashboardPage {
       ),
   });
   protected readonly debts = computed(() => (this.debtsRes.hasValue() ? this.debtsRes.value() : null));
-
-  /** Проживания гостей (даты заезда/выезда): текущие (GET /book) + выехавшие (GET /guests/archive). */
-  private readonly staysRes = rxResource({
-    stream: () =>
-      forkJoin([
-        this.bookApi.list().pipe(
-          map((list) => list.map((e) => ({ checkin: e.reg.checkin, checkout: e.reg.checkout }))),
-          catchError(() => of([])),
-        ),
-        this.guestsApi.archive().pipe(
-          map((list) => list.map((g) => ({ checkin: g.checkin, checkout: g.checkout }))),
-          catchError(() => of([])),
-        ),
-      ]).pipe(map(([current, archived]) => [...current, ...archived])),
-  });
-
-  /** Общее число гостей за выбранный период: проживание пересекается с периодом. */
-  protected readonly guestsInPeriod = computed(() => {
-    const fromServer = this.summary()?.totalGuests;
-    if (typeof fromServer === 'number') {
-      return fromServer;
-    }
-    if (!this.staysRes.hasValue()) {
-      return null;
-    }
-    const { from, to } = this.range();
-    return this.staysRes
-      .value()
-      // Проживающий ещё не выехал (checkout = null) — считаем, что он в отеле до сегодня.
-      .filter(
-        (g) =>
-          (g.checkin ?? '').slice(0, 10) <= to &&
-          (g.checkout ?? this.today).slice(0, 10) >= from,
-      )
-      .length;
-  });
 
   protected readonly totals = computed(() => {
     const s = this.summary();
@@ -232,7 +192,7 @@ export class DashboardPage {
       },
       {
         label: 'dashboard.kpi.totalGuests',
-        value: s && this.guestsInPeriod() !== null ? String(this.guestsInPeriod()) : '',
+        value: s ? String(s.totalGuests) : '',
         note: '',
         noteClass: '',
         glyph: '∑',

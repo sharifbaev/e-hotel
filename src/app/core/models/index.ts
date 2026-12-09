@@ -447,8 +447,8 @@ export interface DashboardSummary {
   totalRooms: number;
   categories: { name: string; rooms: number; occupancy: number }[];
   arrivals: Arrival[];
-  /** Общее число гостей в отеле на текущий момент. */
-  totalGuests?: number;
+  /** Гостей за период: проживания, пересекающиеся с from…to (API v1.8). */
+  totalGuests: number;
   /**
    * Откуда доход за период (v1.5): проживание гостей (предоплаты + оплата при выселении),
    * оплата долгов, дополнительные сервисы. Нет — старый сервер, доход = Σ daily.revenue.
